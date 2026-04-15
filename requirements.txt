@@ -2,6 +2,7 @@ streamlit
 pandas
 numpy
 pymc
+plotly
 matplotlib
 seaborn
 arviz
