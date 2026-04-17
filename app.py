@@ -12,7 +12,16 @@ from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
 import io
 from datetime import datetime
+# GLOBAL CURRENCY OVERRIDE
+import builtins
+def rupee_format(value):
+    try:
+        return f"₹{value:,.0f}"
+    except:
+        return value
 
+# Monkey patch string formatting globally (quick hack)
+builtins.dollar = "₹"
 # ─────────────────────────────────────────────────────
 #  PAGE CONFIG
 # ─────────────────────────────────────────────────────
@@ -394,8 +403,8 @@ def send_executive_report(recipient_email, results_df, top_dept, risk_dept, tota
     rows_html = "".join(
         f"<tr><td>{r['Department']}</td><td>{r['Prior']:.2f}</td>"
         f"<td>{r['Variance %']*100:+.1f}%</td><td>{r['Posterior']:.3f}</td>"
-        f"<td>${r['Recommended Budget']:,.0f}</td>"
-        f"<td style='color:{'#1dd9a0' if r['Budget Delta']>0 else '#ff4f6d'}'>${r['Budget Delta']:+,.0f}</td></tr>"
+        f"<td>₹{r['Recommended Budget']:,.0f}</td>"
+        f"<td style='color:{'#1dd9a0' if r['Budget Delta']>0 else '#ff4f6d'}'>₹{r['Budget Delta']:+,.0f}</td></tr>"
         for _, r in results_df.iterrows()
     )
     html_body = f"""
@@ -411,9 +420,9 @@ def send_executive_report(recipient_email, results_df, top_dept, risk_dept, tota
     <p style="color:#3d3854;font-size:12px">{datetime.now().strftime('%Y-%m-%d %H:%M')} · Automated Bayesian Report</p></div>
     <div class="card"><h3 style="color:#f0edf9;margin-top:0">Strategic Summary</h3>
     <ul style="color:#c4bfe8;font-size:14px;line-height:1.8">
-    <li><strong>Primary Risk:</strong> <span style="color:#ff4f6d">{risk_dept['Department']}</span> — {risk_dept['Variance %']*100:+.1f}% variance. Allocation reduced by ${abs(risk_dept['Budget Delta']):,.0f}.</li>
-    <li><strong>Top Performer:</strong> <span style="color:#1dd9a0">{top_dept['Department']}</span> — posterior {top_dept['Posterior']:.3f}. Recommended ${top_dept['Recommended Budget']:,.0f}.</li>
-    <li><strong>Total Pool:</strong> ${total_pool:,.0f}</li>
+    <li><strong>Primary Risk:</strong> <span style="color:#ff4f6d">{risk_dept['Department']}</span> — {risk_dept['Variance %']*100:+.1f}% variance. Allocation reduced by ₹{abs(risk_dept['Budget Delta']):,.0f}.</li>
+    <li><strong>Top Performer:</strong> <span style="color:#1dd9a0">{top_dept['Department']}</span> — posterior {top_dept['Posterior']:.3f}. Recommended ₹{top_dept['Recommended Budget']:,.0f}.</li>
+    <li><strong>Total Pool:</strong> ₹{total_pool:,.0f}</li>
     </ul></div>
     <div class="card"><h3 style="color:#f0edf9;margin-top:0">Audit Trail</h3>
     <table><tr><th>Dept</th><th>Prior</th><th>Variance</th><th>Posterior</th><th>Rec. Budget</th><th>Delta</th></tr>
@@ -478,7 +487,7 @@ with st.sidebar:
         use_container_width=True,
         column_config={
             "Prior Probability": st.column_config.NumberColumn("Prior (0–1)", min_value=0.0, max_value=1.0, format="%.2f"),
-            "Baseline Budget":   st.column_config.NumberColumn("Budget ($)",  min_value=0.0, format="$%,.0f"),
+            "Baseline Budget":   st.column_config.NumberColumn("Budget (₹)",  min_value=0.0, format="₹%,.0f"),
         }
     )
 
@@ -489,7 +498,7 @@ with st.sidebar:
       <div style="font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;
                   color:{C['amethyst']};margin-bottom:3px">Total Budget Pool</div>
       <div style="font-size:1.45rem;font-weight:700;color:{C['t_bright']};
-                  font-family:'Fira Code',monospace">${TOTAL_POOL:,.0f}</div>
+                  font-family:'Fira Code',monospace">₹{TOTAL_POOL:,.0f}</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -567,14 +576,14 @@ if uploaded_file is not None:
 
         k1, k2, k3, k4 = st.columns(4)
         for col, label, value, sub, color, stripe in [
-            (k1, "Total Budget Pool",    f"${TOTAL_POOL/1e6:.2f}M",
+            (k1, "Total Budget Pool",    f"₹{TOTAL_POOL/1e6:.2f}M",
              f"{n_depts} departments",   C["amethyst"], C["amethyst"]),
             (k2, "Avg Confidence",       f"{avg_conf*100:.1f}%",
              "Normalized posterior mean",C["mint"],     C["mint"]),
             (k3, "Highest Risk Dept",    risk_dept['Department'],
              f"Variance: {risk_dept['Variance %']*100:+.1f}%", C["crimson"], C["crimson"]),
             (k4, "Transactions",         f"{len(raw_df):,}",
-             f"Avg ${raw_df['Amount'].mean():,.0f}/txn", C["gold"], C["gold"]),
+             f"Avg ₹{raw_df['Amount'].mean():,.0f}/txn", C["gold"], C["gold"]),
         ]:
             col.markdown(f"""
             <div class="kpi">
@@ -595,12 +604,12 @@ if uploaded_file is not None:
             <strong>{risk_dept['Variance %']*100:+.1f}%</strong> variance.
             Bayesian engine downgraded ROI probability
             <strong>{risk_dept['Prior']:.2f} → {risk_dept['Posterior']:.3f}</strong>.
-            Capital allocation cut by <span class="hi-coral">${abs(risk_dept['Budget Delta']):,.0f}</span>.<br>
+            Capital allocation cut by <span class="hi-coral">₹{abs(risk_dept['Budget Delta']):,.0f}</span>.<br>
           · <span class="hi-mint">Top Performer →</span>
             <strong>{top_dept['Department']}</strong> shows highest resilience
             (posterior <strong>{top_dept['Posterior']:.3f}</strong>).
             Recommended allocation raised to
-            <span class="hi-mint">${top_dept['Recommended Budget']:,.0f}</span>.
+            <span class="hi-mint">₹{top_dept['Recommended Budget']:,.0f}</span>.
         </div>
         """, unsafe_allow_html=True)
 
@@ -623,7 +632,7 @@ if uploaded_file is not None:
                 marker_line_color="#d4315a", marker_line_width=1,
             ))
             fig_bar.update_layout(**L(
-                barmode="group", yaxis_tickformat="$,.0f",
+                barmode="group", yaxis_tickformat="₹,.0f",
                 legend=dict(orientation="h", y=1.1, x=0.5, xanchor="center",
                             font=dict(color=C["t_muted"]))
             ))
@@ -639,10 +648,10 @@ if uploaded_file is not None:
                             line=dict(color=C["bg_base"], width=3)),
                 textinfo="label+percent",
                 textfont=dict(size=11, color=C["t_bright"]),
-                hovertemplate="<b>%{label}</b><br>$%{value:,.0f}<br>%{percent}<extra></extra>",
+                hovertemplate="<b>%{label}</b><br>₹%{value:,.0f}<br>%{percent}<extra></extra>",
             ))
             fig_donut.add_annotation(
-                text=f"${TOTAL_POOL/1e6:.2f}M",
+                text=f"₹{TOTAL_POOL/1e6:.2f}M",
                 x=0.5, y=0.5, showarrow=False,
                 font=dict(size=15, color=C["t_bright"], family="Fira Code, monospace"),
             )
@@ -659,7 +668,7 @@ if uploaded_file is not None:
                 measure=["relative"] * n_depts,
                 x=depts,
                 y=results_df["Budget Delta"].tolist(),
-                text=[f"${v:+,.0f}" for v in results_df["Budget Delta"]],
+                text=[f"₹{v:+,.0f}" for v in results_df["Budget Delta"]],
                 textposition="outside",
                 textfont=dict(color=C["t_muted"], size=11),
                 connector=dict(line=dict(color="rgba(150,127,255,0.15)")),
@@ -667,7 +676,7 @@ if uploaded_file is not None:
                 decreasing=dict(marker=dict(color=C["crimson"])),
                 totals=dict(marker=dict(color=C["amethyst"])),
             ))
-            fig_wf.update_layout(**L(yaxis_tickformat="$,.0f"))
+            fig_wf.update_layout(**L(yaxis_tickformat="₹,.0f"))
             st.plotly_chart(fig_wf, use_container_width=True)
 
         with c_rad:
@@ -723,7 +732,7 @@ if uploaded_file is not None:
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total Transactions",  f"{len(raw_df):,}")
-        m2.metric("Avg Transaction",     f"${raw_df['Amount'].mean():,.2f}")
+        m2.metric("Avg Transaction",     f"₹{raw_df['Amount'].mean():,.2f}")
         m3.metric("Highest Volume Dept", high_vol_dept)
         m4.metric("95-Pct Outliers",     f"{outlier_count:,}")
 
@@ -734,7 +743,7 @@ if uploaded_file is not None:
           · <span class="hi-gold">{high_vol_dept}</span> drove the highest volume
             ({transaction_counts[high_vol_dept]:,} transactions).<br>
           · <strong>{outlier_count:,}</strong> transactions above the 95th-percentile
-            (>${raw_df['Amount'].quantile(0.95):,.0f}) are the primary variance drivers.
+            (>₹{raw_df['Amount'].quantile(0.95):,.0f}) are the primary variance drivers.
         </div>
         """, unsafe_allow_html=True)
 
@@ -750,7 +759,7 @@ if uploaded_file is not None:
                     line_color=dept_color[d], fillcolor=f"rgba({int(dept_color[d][1:3],16)},{int(dept_color[d][3:5],16)},{int(dept_color[d][5:7],16)},0.15)",
                     boxpoints="outliers", jitter=0.3, pointpos=-1.8,
                 ))
-            fig_box.update_layout(**L(showlegend=False, yaxis_title="Amount ($)", yaxis_tickformat="$,.0f"))
+            fig_box.update_layout(**L(showlegend=False, yaxis_title="Amount (₹)", yaxis_tickformat="₹,.0f"))
             st.plotly_chart(fig_box, use_container_width=True)
 
         with bv2:
@@ -801,9 +810,9 @@ if uploaded_file is not None:
             dept_txns = raw_df[raw_df["Department"] == d]["Amount"]
             with st.expander(f"⬡  {d}  —  posterior {row['Posterior']:.3f}  |  variance {row['Variance %']*100:+.1f}%"):
                 dc1, dc2, dc3 = st.columns(3)
-                dc1.metric("Incurred",         f"${row['Incurred']:,.0f}", f"{row['Variance %']*100:+.1f}% vs baseline")
-                dc2.metric("Rec. Budget",      f"${row['Recommended Budget']:,.0f}", f"${row['Budget Delta']:+,.0f}")
-                dc3.metric("Transactions",     f"{row['Transaction Count']:,}", f"avg ${dept_txns.mean():,.0f}")
+                dc1.metric("Incurred",         f"₹{row['Incurred']:,.0f}", f"{row['Variance %']*100:+.1f}% vs baseline")
+                dc2.metric("Rec. Budget",      f"₹{row['Recommended Budget']:,.0f}", f"₹{row['Budget Delta']:+,.0f}")
+                dc3.metric("Transactions",     f"{row['Transaction Count']:,}", f"avg ₹{dept_txns.mean():,.0f}")
                 fig_hist = go.Figure(go.Histogram(
                     x=dept_txns, nbinsx=40, marker_color=dept_color[d],
                     marker_line_color=C["bg_base"], marker_line_width=0.4, opacity=0.85,
@@ -811,7 +820,7 @@ if uploaded_file is not None:
                 fig_hist.update_layout(**L(
                     height=210, showlegend=False,
                     margin=dict(t=10, b=30, l=40, r=10),
-                    xaxis_title="Amount ($)", xaxis_tickformat="$,.0f",
+                    xaxis_title="Amount (₹)", xaxis_tickformat="₹,.0f",
                     bargap=0.06,
                 ))
                 st.plotly_chart(fig_hist, use_container_width=True)
@@ -879,7 +888,7 @@ if uploaded_file is not None:
                 x=mc_data[d], name=d, nbinsx=60,
                 marker_color=dept_color[d], opacity=0.6,
                 marker_line_color=C["bg_base"], marker_line_width=0.3,
-                hovertemplate=f"<b>{d}</b><br>$%{{x:,.0f}}<br>Count: %{{y}}<extra></extra>",
+                hovertemplate=f"<b>{d}</b><br>₹%{{x:,.0f}}<br>Count: %{{y}}<extra></extra>",
             ))
             for val, lbl in [(mc_p05[d], "VaR 5%"), (mc_p95[d], "VaR 95%")]:
                 fig_mc.add_vline(
@@ -889,7 +898,7 @@ if uploaded_file is not None:
                 )
         fig_mc.update_layout(**L(
             barmode="overlay", height=390,
-            xaxis_title="Simulated Total Spend ($)", xaxis_tickformat="$,.0f",
+            xaxis_title="Simulated Total Spend (₹)", xaxis_tickformat="₹,.0f",
             yaxis_title="Simulation Frequency",
         ))
         st.plotly_chart(fig_mc, use_container_width=True)
@@ -912,13 +921,13 @@ if uploaded_file is not None:
                     textfont=dict(color=dept_color[d], size=11),
                     marker=dict(size=22, color=dept_color[d], opacity=0.85,
                                 line=dict(color="rgba(255,255,255,0.2)", width=2)),
-                    hovertemplate=f"<b>{d}</b><br>P(over): {mc_prob[d]:.1f}%<br>Avg overrun: ${mean_over:,.0f}<extra></extra>",
+                    hovertemplate=f"<b>{d}</b><br>P(over): {mc_prob[d]:.1f}%<br>Avg overrun: ₹{mean_over:,.0f}<extra></extra>",
                 ))
             fig_rm.add_vrect(x0=50, x1=100, fillcolor="rgba(255,79,109,0.04)", layer="below", line_width=0)
             fig_rm.add_vline(x=50, line_dash="dash", line_color="rgba(255,255,255,0.1)")
             fig_rm.update_layout(**L(
                 xaxis_title="P(Over-Budget) %",
-                yaxis_title="Avg Overrun ($)", yaxis_tickformat="$,.0f",
+                yaxis_title="Avg Overrun (₹)", yaxis_tickformat="₹,.0f",
                 showlegend=False, height=340,
             ))
             st.plotly_chart(fig_rm, use_container_width=True)
@@ -932,10 +941,10 @@ if uploaded_file is not None:
                 baseline = results_df.loc[results_df["Department"] == d, "Baseline"].values[0]
                 var_rows.append({
                     "Dept":              d,
-                    "Baseline":          f"${baseline:,.0f}",
-                    "Best (5th pct)":    f"${mc_p05[d]:,.0f}",
-                    "Expected (Mean)":   f"${mc_data[d].mean():,.0f}",
-                    "Worst (95th pct)":  f"${mc_p95[d]:,.0f}",
+                    "Baseline":          f"₹{baseline:,.0f}",
+                    "Best (5th pct)":    f"₹{mc_p05[d]:,.0f}",
+                    "Expected (Mean)":   f"₹{mc_data[d].mean():,.0f}",
+                    "Worst (95th pct)":  f"₹{mc_p95[d]:,.0f}",
                     "P(Over-Budget)":    f"{mc_prob[d]:.1f}%",
                 })
             st.dataframe(pd.DataFrame(var_rows), use_container_width=True, hide_index=True)
@@ -1038,7 +1047,7 @@ if uploaded_file is not None:
                 x=months_x, y=proj_y, mode="lines+markers", name=d,
                 line=dict(color=dept_color[d], width=2),
                 marker=dict(size=5, color=dept_color[d]),
-                hovertemplate=f"<b>{d}</b><br>Month %{{x}}<br>${{y:,.0f}}<extra></extra>",
+                hovertemplate=f"<b>{d}</b><br>Month %{{x}}<br>₹{{y:,.0f}}<extra></extra>",
             ))
             fig_proj.add_hline(
                 y=row["Baseline"], line_dash="dot",
@@ -1047,8 +1056,8 @@ if uploaded_file is not None:
                 annotation_font_color=dept_color[d],
             )
         fig_proj.update_layout(**L(
-            xaxis_title="Month", yaxis_title="Projected Cumulative Spend ($)",
-            yaxis_tickformat="$,.0f", height=390,
+            xaxis_title="Month", yaxis_title="Projected Cumulative Spend (₹)",
+            yaxis_tickformat="₹,.0f", height=390,
             legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center",
                         font=dict(color=C["t_muted"])),
         ))
@@ -1104,15 +1113,15 @@ if uploaded_file is not None:
             for res in s_results:
                 nc = res["Shocked Post."] / s_total if s_total > 0 else 0
                 res["Shocked Rec."]  = TOTAL_POOL * nc
-                res["Delta ($)"]     = res["Shocked Rec."] - res["Orig Rec."]
+                res["Delta (₹)"]     = res["Shocked Rec."] - res["Orig Rec."]
 
             sdf = pd.DataFrame(s_results)
             disp_s = sdf.copy()
             disp_s["Orig Post."]    = disp_s["Orig Post."].map("{:.3f}".format)
             disp_s["Shocked Post."] = disp_s["Shocked Post."].map("{:.3f}".format)
-            disp_s["Orig Rec."]     = sdf["Orig Rec."].map("${:,.0f}".format)
-            disp_s["Shocked Rec."]  = sdf["Shocked Rec."].map("${:,.0f}".format)
-            disp_s["Delta ($)"]     = sdf["Delta ($)"].map("${:+,.0f}".format)
+            disp_s["Orig Rec."]     = sdf["Orig Rec."].map("₹{:,.0f}".format)
+            disp_s["Shocked Rec."]  = sdf["Shocked Rec."].map("₹{:,.0f}".format)
+            disp_s["Delta (₹)"]     = sdf["Delta (₹)"].map("₹{:+,.0f}".format)
             st.dataframe(disp_s, use_container_width=True, hide_index=True)
 
             fig_s = go.Figure()
@@ -1120,7 +1129,7 @@ if uploaded_file is not None:
                                     name="Original", marker_color=C["amethyst"]))
             fig_s.add_trace(go.Bar(x=sdf["Department"], y=sdf["Shocked Rec."],
                                     name=f"+{stress_pct}% Shock", marker_color=C["crimson"]))
-            fig_s.update_layout(**L(barmode="group", yaxis_tickformat="$,.0f",
+            fig_s.update_layout(**L(barmode="group", yaxis_tickformat="₹,.0f",
                                      legend=dict(orientation="h", y=1.1, x=0.5, xanchor="center",
                                                  font=dict(color=C["t_muted"]))))
             st.plotly_chart(fig_s, use_container_width=True)
@@ -1134,10 +1143,10 @@ if uploaded_file is not None:
         disp["Variance %"]             = (results_df["Variance %"] * 100).map("{:+.2f}%".format)
         disp["Posterior"]              = results_df["Posterior"].map("{:.4f}".format)
         disp["Normalized Confidence"]  = (results_df["Normalized Confidence"] * 100).map("{:.2f}%".format)
-        disp["Baseline"]               = results_df["Baseline"].map("${:,.0f}".format)
-        disp["Incurred"]               = results_df["Incurred"].map("${:,.0f}".format)
-        disp["Recommended Budget"]     = results_df["Recommended Budget"].map("${:,.0f}".format)
-        disp["Budget Delta"]           = results_df["Budget Delta"].map("${:+,.0f}".format)
+        disp["Baseline"]               = results_df["Baseline"].map("₹{:,.0f}".format)
+        disp["Incurred"]               = results_df["Incurred"].map("₹{:,.0f}".format)
+        disp["Recommended Budget"]     = results_df["Recommended Budget"].map("₹{:,.0f}".format)
+        disp["Budget Delta"]           = results_df["Budget Delta"].map("₹{:+,.0f}".format)
         st.dataframe(
             disp[["Department","Transaction Count","Prior","Variance %","Posterior",
                   "Normalized Confidence","Baseline","Incurred","Recommended Budget","Budget Delta"]],
